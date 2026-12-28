@@ -26,10 +26,10 @@ mode tests one sampled shape for each of the four colors on the next turn.
 
 <div align="center">
 
-https://github.com/user-attachments/assets/c5db11b7-b383-4417-9b5e-58cd35a53ae9
+https://github.com/user-attachments/assets/6f36b22d-a78f-49a7-b80f-4aafd6598536
 
 
-  <p><em>Earlier shape-lookahead run, 15,000+ steps. Playback is sped up.</em></p>
+  <p><em>Earlier shape-lookahead run, 200,000+ steps. Playback 2x sped up.</em></p>
 </div>
 
 Each tetromino breaks into 100 grains on an 85 × 150 board. Grains fall
