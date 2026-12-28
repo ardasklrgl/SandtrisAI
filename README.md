@@ -13,6 +13,9 @@ python watch_bot.py --mode clipped --run_id 2 --lookahead --lookahead_mode color
 
 **Play against the AI** in [Sand Tetris Duel](https://github.com/ardasklrgl/sand-tetris-duel), a separate browser game with a shared piece sequence.
 
+<img width="1446" height="855" alt="Ekran Resmi 2027-12-28 19 18 04" src="https://github.com/user-attachments/assets/22f6132b-1333-45a7-8129-b2a7fe28fd4b" />
+
+
 ## Overview
 
 My longest recorded run passed **200,000 steps** at roughly **0.25 seconds per piece**
