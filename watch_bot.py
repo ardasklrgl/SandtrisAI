@@ -11,6 +11,7 @@ def watch_bot():
     parser.add_argument('--mode', type=str, choices=['clipped', 'linear', 'engineered', 'binned'], default='clipped', help="Feature extraction mode")
     parser.add_argument('--run_id', type=int, default=1, help="Run ID to load weights from")
     parser.add_argument('--lookahead', action='store_true', help="Use Beam Search Lookahead")
+    parser.add_argument('--lookahead_mode', type=str, choices=['shape', 'color'], default='shape', help="Lookahead evaluation mode: 'shape' (7 shapes, active color) or 'color' (4 colors, random piece each)")
     args = parser.parse_args()
     if args.mode == "binned":
         num_params = 47
@@ -64,16 +65,16 @@ def watch_bot():
         t0 = time.time()
         if args.lookahead:
             from sandtris_lookahead_bot import find_best_placement_lookahead
-            action = find_best_placement_lookahead(env, learned_weights, extraction_mode=args.mode)
+            action = find_best_placement_lookahead(env, learned_weights, extraction_mode=args.mode, lookahead_mode=args.lookahead_mode)
         else:
             action = find_best_placement_parameterized(env, learned_weights, extraction_mode=args.mode)
         t1 = time.time()
         
-        obs, r, done, _, _ = env.step(action)
+        obs, r, done, _, info = env.step(action)
         env.render()
         
         steps += 1
-        if r >= 100.0:
+        if info.get('cleared_grains', 0) > 0:
             clears += 1
             
         print(f"Step: {steps:3d} | Clears: {clears} | Think Time: {t1-t0:.3f}s")

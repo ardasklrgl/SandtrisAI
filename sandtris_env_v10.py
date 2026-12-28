@@ -5,6 +5,7 @@ import pygame
 from scipy.ndimage import label
 import ctypes
 import os
+import copy
 
 _c_core = ctypes.CDLL(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'sandtris_c_core.so'))
 _c_core.c_step_sand.argtypes = [np.ctypeslib.ndpointer(dtype=np.uint8, ndim=2, flags='C_CONTIGUOUS')]
@@ -161,8 +162,10 @@ class SandtrisEnv(gym.Env):
     def clone(self):
         new_env = SandtrisEnv(render_mode=self.render_mode)
         new_env.world = self.world.copy()
-        new_env._rng = self._rng
+        # Search simulations must never consume the live game's piece stream.
+        new_env._rng = copy.deepcopy(self._rng)
         new_env.piece = self.piece.clone(new_env.world)
+        new_env.piece.rng = new_env._rng
         new_env.done = self.done
         new_env.step_count = self.step_count
         return new_env
