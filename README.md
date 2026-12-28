@@ -32,19 +32,37 @@ mode tests one sampled shape for each of the four colors on the next turn.
 https://github.com/user-attachments/assets/6f36b22d-a78f-49a7-b80f-4aafd6598536
 
 
-  <p><em>Earlier shape-lookahead run, 200,000+ steps. Playback 2x sped up.</em></p>
+  <p><em>Gameplay from the 200,000+ step bot at 2× playback speed.</em></p>
 </div>
 
-Each tetromino breaks into 100 grains on an 85 × 150 board. Grains fall
-straight down or slide diagonally. A group clears when it connects the left
-and right walls through grains of the same color. Only horizontal and vertical
-neighbors count toward that connection.
+For those who are new to Sandtris, the board is made of grains. Each of the
+four blocks in a tetromino is a 5 × 5 square, so when a piece lands it shatters
+into 100 grains. They fall straight down or slide diagonally across the
+85 × 150 board.
 
-My early handcrafted and reinforcement learning agents rarely reached 500 steps.
-I switched to a scoring function with 24 features and used CMA-ES to tune its
-weights. The one-step bot reached roughly 5,000 steps. Two-step search pushed
-that to over 15,000. The next experiment was to change which future pieces
-the search considers.
+You can clear a cluster of any shape as long as it touches both walls. The
+grains have to be the same color and touch horizontally or vertically.
+And that's about it.
+
+From the start, I wanted to see if I could solve this game by whatever means
+necessary. I tried everything from handcrafted heuristics to deep reinforcement
+learning. Most of my attempts couldn't even reach 200 steps. The best ones
+made it to around 500.
+
+Then I tried something much simpler. I picked 24 features and used CMA-ES to
+tune their weights. That alone took the bot from 500 to roughly 5,000 steps.
+On my first run with two-step lookahead, it played for three and a half
+hours and passed 15,000 steps.
+
+**Could it last longer?** Probably. What stuck with me about that run was the
+way it ended. Say you're very close to clearing with blue, and the next best
+color is green. The game keeps giving you red and yellow, so you end up
+burying the good clusters. Then, just as you've buried them, the blues and
+greens start coming in and you ruin the red and yellow clusters too.
+
+That left me with a question about lookahead. I was already asking what the
+bot could do with each of the seven shapes on the next turn. Why was I
+assuming they'd all be the same color as the piece I was holding?
 
 ### Key findings
 
@@ -86,14 +104,14 @@ The human and shape-lookahead videos are sped up. I played at about two seconds 
 ## 2. The Sandtris Challenge
 
 ### 1. What is easy for humans?
-* **Predicting settlement**. A player can use a slope to spread sand across several columns or a valley to keep it concentrated.
-* **Recognizing a clear**. A path can wind around other colors and still connect both walls.
-* **Protecting a path**. A drop that helps the current color can bury the exposed end of another color's nearly complete path.
+* **Predicting settlement**. Before the piece even touches the ground, you can usually tell how the grains will settle. You can use an avalanche to spread sand across several columns or drop the piece into a valley to keep it together.
+* **Recognizing a clear**. No two clears look quite the same. You can still follow a winding path of one color across the board and see where the gap is.
+* **Protecting a path**. Drop the wrong color on the exposed end of a cluster and you can bury it under a 30-pixel dune. You might spend the next few turns trying to get that color back to the surface.
 
 ### 2. Why did my model-free RL agents struggle?
 * **Spatial precision**. A gap of one grain can change whether a path clears.
-* **Sparse clears**. A random policy often buries a partial path before the right color arrives. The environment also offers survival and contact rewards.
-* **Credit assignment**. Several earlier drops may have set up a clear, making it hard to learn which placements helped.
+* **Sparse clears**. In my games, spanning 85 columns often took four to six drops of the same color. The game keeps switching colors, and a random player can easily bury the path between those drops. The environment also gives the agent survival and contact rewards along the way.
+* **Credit assignment**. When a clear finally happens, which of the last 30 drops set it up? It might have been the piece that started the path, or the one you placed somewhere else to keep that path open.
 
 ### 3. Why not Model-Based RL (World Models)?
 I already had a simulator that could settle the sand in about 0.22 ms per move
@@ -135,9 +153,8 @@ The bot does not steer pieces frame by frame through the air. Instead, its gamep
 ### Color lookahead
 
 Suppose the current piece is green and yellow is one drop away from a clear.
-A green move can score well now and still bury the yellow path. The original
-**shape lookahead** tested all seven tetromino shapes in green. It never got
-to ask what a yellow piece could do on the next turn.
+The original **shape lookahead** tested all seven tetromino shapes in green.
+It never got to ask what a yellow piece could do on the next turn.
 
 The [color search](sandtris_lookahead_bot.py) works in four steps.
 
@@ -203,7 +220,7 @@ For each inactive color, the bot tracks 4 identical metrics:
 * **$\phi_{14}, \phi_{18}, \phi_{22}$ (`max_comp_size`)**: Mass of the largest cluster for $O_1, O_2, O_3$.
 * **$\phi_{15}, \phi_{19}, \phi_{23}$ (`useful_frontier`)**: Open surface accessibility for $O_1, O_2, O_3$.
 
-> **Why Inactive Colors Matter**: Without tracking $O_1, O_2, O_3$, a bot would be color-blind to the rest of the board. It might place a green piece in a spot that looks favorable for green, but buries an almost-completed yellow line under sand. Tracking inactive colors allows the bot to learn negative weights (penalties) for moves that ruin future clears.
+> **Why inactive colors matter**. Say yellow is closest to clearing. With a green piece in hand, the bot scores yellow as $O_1$. In the yellow branch of lookahead, that same cluster becomes the active color. The bot can now try every placement of the sampled yellow piece and see whether the green drop left room to finish the path.
 
 ---
 
@@ -213,7 +230,10 @@ Each raw feature $x_i$ is normalized to $[0.0, 1.0]$ via:
 
 $$\phi_i = \text{clip}\left(\frac{x_i - \min_i}{\max_i - \min_i}, 0.0, 1.0\right)$$
 
-In early development, normalization bounds in `CLIPPED_BOUNDS` were set to narrow empirical thresholds rather than true mathematical maxima:
+I stumbled on this while setting the normalization bounds. Look at the very
+first entry in `CLIPPED_BOUNDS`. I had set the upper bound for grains cleared
+to **4**. How many grains does it take to get from one wall to the other?
+At least **85**.
 
 ```python
 CLIPPED_BOUNDS = [
@@ -249,7 +269,9 @@ In comparative experiments over 20 generations of CMA-ES:
 * **Linear Mode**. Fitness stayed below 15,000. With a bound of 2,000, a bridge value of 1,500 contributes 15 times as much as a value of 100 at the same weight.
 * **Clipped Mode**. Exceeded 98,000 fitness. Once a feature reaches its upper bound, larger raw values contribute the same amount to the score.
 
-Clipping gives the scorer a way to recognize thresholds. For example, clearing 85 grains and clearing 200 grains both add about 4.80 to the score.
+I'd accidentally given the bot a way to ask **“Did I clear?”** Clearing 85
+grains and clearing 200 grains both add about 4.80 to the score. The remaining
+features can then help it choose between the two boards.
 
 ---
 
